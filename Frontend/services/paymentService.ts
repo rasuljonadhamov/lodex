@@ -22,13 +22,13 @@ export interface CreatePaymentPayload {
 export async function createPayment(payload: CreatePaymentPayload, receiptFile: File, language?: string): Promise<Payment> {
   const { API_BASE: base } = await import("./authService");
   const token = localStorage.getItem("hrlodex_token");
-  
+
   // Til kodini olish
   const langHeader = language || (() => {
     const saved = localStorage.getItem('language');
     return saved === 'ru' || saved === 'en' || saved === 'uz' ? saved : 'uz';
   })();
-  
+
   const formData = new FormData();
   formData.append("receipt", receiptFile);
   formData.append("tariffId", payload.tariffId);
@@ -84,3 +84,32 @@ export function getReceiptUrl(paymentId: string): string {
   const token = localStorage.getItem("hrlodex_token");
   return `${API_BASE}/payments/${paymentId}/receipt?token=${token}`;
 }
+
+// Click Payment Integration
+export interface InitiateClickPaymentPayload {
+  tariffId: string;
+  amount: number;
+}
+
+export interface ClickPaymentResponse {
+  paymentId: string;
+  paymentUrl: string;
+  amount: number;
+  interviews: number;
+}
+
+export async function initiateClickPayment(payload: InitiateClickPaymentPayload): Promise<ClickPaymentResponse> {
+  const res = await requestAuth<ClickPaymentResponse>("/payments/click/initiate", {
+    method: "POST",
+    body: payload,
+  });
+  if (!res.data) throw new Error("No payment data returned");
+  return res.data;
+}
+
+export async function checkClickPaymentStatus(paymentId: string): Promise<Payment> {
+  const res = await requestAuth<Payment>(`/payments/click/callback?merchant_trans_id=${paymentId}`);
+  if (!res.data) throw new Error("No payment data returned");
+  return res.data;
+}
+

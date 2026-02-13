@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const paymentController = require('../controllers/paymentController');
 const paymeController = require('../controllers/paymeController');
+const clickController = require('../controllers/clickController');
 const { protect, restrictTo } = require('../middlewares/authMiddleware');
 
 // HR lar uchun to'lovlar
@@ -19,6 +20,14 @@ router.post(
   protect,
   restrictTo('employer'),
   paymeController.initiatePayment
+);
+
+// Click orqali to'lovni boshlash
+router.post(
+  '/click/initiate',
+  protect,
+  restrictTo('employer'),
+  clickController.initiatePayment
 );
 
 router.get(
@@ -71,4 +80,26 @@ router.post(
   paymeController.handleMerchantCallback
 );
 
+// Click prepare webhook (Click servers call this)
+router.post(
+  '/click/prepare',
+  require('../middlewares/clickWebhookAuth'),
+  clickController.handlePrepare
+);
+
+// Click complete webhook (Click servers call this)
+router.post(
+  '/click/complete',
+  require('../middlewares/clickWebhookAuth'),
+  clickController.handleComplete
+);
+
+// Click callback (user returns from Click payment page)
+router.get(
+  '/click/callback',
+  protect,
+  clickController.handleCallback
+);
+
 module.exports = router;
+

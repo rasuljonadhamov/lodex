@@ -17,6 +17,7 @@ const PaymentPage: React.FC<PaymentPageProps> = ({ language, user, onPaymentSucc
   const [tariffs, setTariffs] = useState<Tariff[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedTariff, setSelectedTariff] = useState<Tariff | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<'click' | 'manual'>('click'); // New: payment method selector
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -70,6 +71,7 @@ const PaymentPage: React.FC<PaymentPageProps> = ({ language, user, onPaymentSucc
     }
   };
 
+  // Manual payment submission (existing)
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedTariff || !receiptFile) {
@@ -102,6 +104,29 @@ const PaymentPage: React.FC<PaymentPageProps> = ({ language, user, onPaymentSucc
     } catch (error: any) {
       setError(error.message || 'To\'lov yuborishda xatolik');
     } finally {
+      setUploading(false);
+    }
+  };
+
+  // New: Click payment handler
+  const handleClickPayment = async () => {
+    if (!selectedTariff) {
+      setError('Tarif tanlanishi shart');
+      return;
+    }
+
+    try {
+      setUploading(true);
+      setError('');
+      const response = await paymentService.initiateClickPayment({
+        tariffId: selectedTariff.id,
+        amount: selectedTariff.price,
+      });
+
+      // Redirect to Click payment page
+      window.location.href = response.paymentUrl;
+    } catch (error: any) {
+      setError(error.message || 'Click to\'lov boshlanishida xatolik');
       setUploading(false);
     }
   };
@@ -169,11 +194,10 @@ const PaymentPage: React.FC<PaymentPageProps> = ({ language, user, onPaymentSucc
                 <div
                   key={tariff.id}
                   onClick={() => setSelectedTariff(tariff)}
-                  className={`p-6 rounded-2xl border-2 cursor-pointer transition-all ${
-                    selectedTariff?.id === tariff.id
-                      ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-900/20'
-                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-indigo-300 dark:hover:border-indigo-700'
-                  }`}
+                  className={`p-6 rounded-2xl border-2 cursor-pointer transition-all ${selectedTariff?.id === tariff.id
+                    ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-900/20'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-indigo-300 dark:hover:border-indigo-700'
+                    }`}
                 >
                   <div className="flex justify-between items-start">
                     <div>
@@ -224,7 +248,8 @@ const PaymentPage: React.FC<PaymentPageProps> = ({ language, user, onPaymentSucc
             </h3>
 
             {selectedTariff ? (
-              <form onSubmit={handleSubmit} className="space-y-6">
+              <div className="space-y-6">
+                {/* Selected Tariff Info */}
                 <div className="p-4 bg-indigo-50 dark:bg-indigo-900/20 rounded-xl">
                   <p className="text-sm font-bold text-slate-600 dark:text-slate-400 mb-2">
                     Tanlangan tarif:
@@ -237,84 +262,147 @@ const PaymentPage: React.FC<PaymentPageProps> = ({ language, user, onPaymentSucc
                   </p>
                 </div>
 
+                {/* Payment Method Selector */}
                 <div>
-                  <label className="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">
-                    To'lov cheki (screenshot) *
+                  <label className="text-sm font-bold text-slate-700 dark:text-slate-300 mb-3 block">
+                    To'lov usuli
                   </label>
-                  <div
-                    onClick={() => fileInputRef.current?.click()}
-                    className="border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-xl p-8 text-center cursor-pointer hover:border-indigo-500 dark:hover:border-indigo-500 transition-all"
-                  >
-                    {receiptPreview ? (
-                      <div className="space-y-4">
-                        <img
-                          src={receiptPreview}
-                          alt="Receipt preview"
-                          className="max-h-48 mx-auto rounded-lg"
-                        />
-                        <p className="text-sm text-slate-600 dark:text-slate-400">
-                          {receiptFile?.name}
-                        </p>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setReceiptFile(null);
-                            setReceiptPreview(null);
-                            if (fileInputRef.current) {
-                              fileInputRef.current.value = '';
-                            }
-                          }}
-                          className="text-red-600 dark:text-red-400 text-sm font-bold"
-                        >
-                          O'chirish
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="space-y-3">
-                        <Upload className="mx-auto text-slate-400" size={32} />
-                        <p className="text-sm font-bold text-slate-600 dark:text-slate-400">
-                          Rasm yoki PDF yuklash
-                        </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-500">
-                          Maksimal 5MB
-                        </p>
-                      </div>
-                    )}
+                  <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod('click')}
+                      className={`px-4 py-3 rounded-lg font-bold transition-all ${paymentMethod === 'click'
+                          ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                        }`}
+                    >
+                      💳 Click
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod('manual')}
+                      className={`px-4 py-3 rounded-lg font-bold transition-all ${paymentMethod === 'manual'
+                          ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                        }`}
+                    >
+                      📄 Qo'lda
+                    </button>
                   </div>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*,.pdf"
-                    onChange={handleFileSelect}
-                    className="hidden"
-                  />
                 </div>
 
-                <div className="p-4 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-xl">
-                  <p className="text-xs font-bold text-yellow-800 dark:text-yellow-300">
-                    ⚠️ To'lov qilgandan keyin chekni yuboring. Admin tekshirgandan keyin suhbatlar hisobingizga qo'shiladi.
-                  </p>
-                </div>
+                {/* Click Payment */}
+                {paymentMethod === 'click' && (
+                  <div className="space-y-4">
+                    <div className="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl">
+                      <p className="text-xs font-bold text-blue-800 dark:text-blue-300">
+                        ℹ️ Click orqali xavfsiz to'lov. Kartangiz ma'lumotlari himoyalangan.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleClickPayment}
+                      disabled={!selectedTariff || uploading}
+                      className="w-full px-6 py-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl font-black hover:from-blue-700 hover:to-indigo-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                    >
+                      {uploading ? (
+                        <>
+                          <Loader2 className="animate-spin" size={20} />
+                          Yuklanmoqda...
+                        </>
+                      ) : (
+                        <>
+                          <CreditCard size={20} />
+                          Click orqali to'lash
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
 
-                <button
-                  type="submit"
-                  disabled={!selectedTariff || !receiptFile || uploading}
-                  className="w-full px-6 py-4 bg-indigo-600 text-white rounded-xl font-black hover:bg-indigo-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                >
-                  {uploading ? (
-                    <>
-                      <Loader2 className="animate-spin" size={20} />
-                      Yuborilmoqda...
-                    </>
-                  ) : (
-                    <>
-                      <CreditCard size={20} />
-                      To'lovni yuborish
-                    </>
-                  )}
-                </button>
-              </form>
+                {/* Manual Payment */}
+                {paymentMethod === 'manual' && (
+                  <form onSubmit={handleSubmit} className="space-y-6">
+                    <div>
+                      <label className="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2 block">
+                        To'lov cheki (screenshot) *
+                      </label>
+                      <div
+                        onClick={() => fileInputRef.current?.click()}
+                        className="border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-xl p-8 text-center cursor-pointer hover:border-indigo-500 dark:hover:border-indigo-500 transition-all"
+                      >
+                        {receiptPreview ? (
+                          <div className="space-y-4">
+                            <img
+                              src={receiptPreview}
+                              alt="Receipt preview"
+                              className="max-h-48 mx-auto rounded-lg"
+                            />
+                            <p className="text-sm text-slate-600 dark:text-slate-400">
+                              {receiptFile?.name}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setReceiptFile(null);
+                                setReceiptPreview(null);
+                                if (fileInputRef.current) {
+                                  fileInputRef.current.value = '';
+                                }
+                              }}
+                              className="text-red-600 dark:text-red-400 text-sm font-bold"
+                            >
+                              O'chirish
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="space-y-3">
+                            <Upload className="mx-auto text-slate-400" size={32} />
+                            <p className="text-sm font-bold text-slate-600 dark:text-slate-400">
+                              Rasm yoki PDF yuklash
+                            </p>
+                            <p className="text-xs text-slate-500 dark:text-slate-500">
+                              Maksimal 5MB
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*,.pdf"
+                        onChange={handleFileSelect}
+                        className="hidden"
+                      />
+                    </div>
+
+                    <div className="p-4 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-xl">
+                      <p className="text-xs font-bold text-yellow-800 dark:text-yellow-300">
+                        ⚠️ To'lov qilgandan keyin chekni yuboring. Admin tekshirgandan keyin suhbatlar hisobingizga qo'shiladi.
+                      </p>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={!selectedTariff || !receiptFile || uploading}
+                      className="w-full px-6 py-4 bg-indigo-600 text-white rounded-xl font-black hover:bg-indigo-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                    >
+                      {uploading ? (
+                        <>
+                          <Loader2 className="animate-spin" size={20} />
+                          Yuborilmoqda...
+                        </>
+                      ) : (
+                        <>
+                          <CreditCard size={20} />
+                          To'lovni yuborish
+                        </>
+                      )}
+                    </button>
+                  </form>
+                )}
+              </div>
             ) : (
               <div className="text-center py-8">
                 <DollarSign className="mx-auto text-slate-400 mb-4" size={48} />

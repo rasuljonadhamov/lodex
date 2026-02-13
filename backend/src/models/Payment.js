@@ -24,7 +24,7 @@ const paymentSchema = new mongoose.Schema({
   },
   provider: {
     type: String,
-    enum: ['manual', 'payme'],
+    enum: ['manual', 'payme', 'click'],
     default: 'manual',
   },
   status: {
@@ -84,6 +84,32 @@ const paymentSchema = new mongoose.Schema({
     default: null,
   },
   paymeAccount: {
+    type: mongoose.Schema.Types.Mixed,
+    default: null,
+  },
+  // Click transaction meta
+  clickTransactionId: {
+    type: String,
+    default: null,
+    index: true,
+  },
+  clickPrepareId: {
+    type: Number,
+    default: null,
+  },
+  clickStatus: {
+    type: Number,
+    default: null,
+  },
+  clickCreateTime: {
+    type: Number,
+    default: null,
+  },
+  clickCompleteTime: {
+    type: Number,
+    default: null,
+  },
+  clickAccount: {
     type: mongoose.Schema.Types.Mixed,
     default: null,
   },
